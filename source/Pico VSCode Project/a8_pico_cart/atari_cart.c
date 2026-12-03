@@ -67,6 +67,7 @@ char errorBuf[40];
 #define CART_CMD_UP_DIR				0x03
 #define CART_CMD_ROOT_DIR			0x04
 #define CART_CMD_SEARCH				0x05
+#define CART_CMD_AUTORUN			0x06
 #define CART_CMD_LOAD_SOFT_OS		0x10
 #define CART_CMD_SOFT_OS_CHUNK		0x11
 #define CART_CMD_MOUNT_ATR			0x20	// unused, done automatically by firmware
@@ -1624,6 +1625,29 @@ void __not_in_flash_func(atari_cart_main)()
 			{
 				cart_d5xx[0x01] = 1;	// error
 				strcpy((char*)&cart_d5xx[0x02], errorBuf);
+			}
+		}
+		// AUTORUN: load /AUTORUN.XEX if present, reply like OPEN_ITEM (0 = none, show menu)
+		else if (cmd == CART_CMD_AUTORUN)
+		{
+			cart_d5xx[0x01] = 0;
+			if (!fatfs_is_mounted())
+				mount_fatfs_disk();
+			FATFS fs;
+			FILINFO fi;
+			int found = f_mount(&fs, "", 1) == FR_OK && f_stat("AUTORUN.XEX", &fi) == FR_OK;
+			f_mount(0, "", 1);
+			if (found)
+			{
+				strcpy(path, "/AUTORUN.XEX");
+				cartType = load_file(path);
+				if (cartType)
+					cart_d5xx[0x01] = 2;	// xex loaded
+				else
+				{
+					cart_d5xx[0x01] = 4;	// error
+					strcpy((char*)&cart_d5xx[0x02], errorBuf);
+				}
 			}
 		}
 		// LOAD PATCHED ATARI OS
