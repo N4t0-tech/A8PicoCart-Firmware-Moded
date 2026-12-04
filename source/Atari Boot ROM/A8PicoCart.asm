@@ -23,6 +23,7 @@ CART_CMD_GET_DIR_ENTRY = $2
 CART_CMD_UP_DIR = $3
 CART_CMD_ROOT_DIR = $4
 CART_CMD_SEARCH = $5
+CART_CMD_AUTORUN = $6
 CART_CMD_LOAD_SOFT_OS = $10
 CART_CMD_SOFT_OS_CHUNK = $11
 CART_CMD_RESET_FLASH = $F0
@@ -224,8 +225,15 @@ patch_boot
 	
 ; check for trigger pressed on startup to reset flash on cartridge
 	lda Trig0
-	bne read_current_directory
+	bne autorun
 	jsr reset_flash_prompt
+	jmp read_current_directory	; fire held at boot = menu, skip autorun
+
+; ask the cart to load AUTORUN.XEX; it answers like OPEN_ITEM (0 = none, go to menu)
+autorun
+	lda #CART_CMD_AUTORUN
+	jsr wait_for_cart
+	jmp check_open_result
 	
 ; read directory
 read_current_directory
@@ -362,6 +370,7 @@ return_pressed_ok
 	lda #CART_CMD_OPEN_ITEM
 	jsr wait_for_cart
 
+check_open_result
 	lda $D501 ; look at return code from cart
 	cmp #0
 	beq directory_changed
